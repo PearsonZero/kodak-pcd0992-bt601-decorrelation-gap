@@ -18,14 +18,17 @@ reproduction. It checks:
      correlations and the YCbCr standard deviations it implies must
      match the archived values within a tolerance propagated from the
      published precision (see TOLERANCES below).
-  4. Internal consistency: RGB and YCbCr Avg |r|, the duplicated
+  4. Internal consistency: RGB correlations against the RGB covariance
+     (r_ij = Σ_ij / √(Σ_ii Σ_jj)), RGB and YCbCr Avg |r|, the duplicated
      decorrelation-gap block, RGB standard deviations, YCbCr means,
      eigenpairs (Σv = λv, orthonormality, trace), variance explained,
      condition number, eigenvalue ratios, blue independence, PC1
      dominant channel, dimensionality tier, and overall 4:2:0 PSNR
      against the three channel PSNRs.
-  5. Suite summary: every value in suite_summary.json recomputed from
-     the per-image records.
+  5. Suite summary: the suite means, minima and maxima of RGB Avg |r|,
+     residual Avg |r| and overall PSNR, the image count, and each tier's
+     membership, count, mean residual, residual range and mean PSNR,
+     recomputed from the per-image records.
   6. Documentation: the README Key Findings table and the CORRECTIONS.md
      tables are read from the documents and compared with values
      derived from the records.
@@ -107,6 +110,11 @@ def matmul(X, Y):
 
 def transpose(X):
     return [list(r) for r in zip(*X)]
+
+
+def rgb_corr_from_cov(S):
+    """Return the RGB correlations R_G, R_B, G_B implied by S."""
+    return [S[a][b] / math.sqrt(S[a][a] * S[b][b]) for a, b in ((0, 1), (0, 2), (1, 2))]
 
 
 def ycbcr_from_cov(S):
@@ -298,6 +306,18 @@ def check_record(i, d, rep, out, stats):
     sym = all(S[a][b] == S[b][a] for a in range(3) for b in range(3))
     if not rep.result("covariance", sym, f"{i}: covariance matrix not symmetric"):
         return
+    rb, rt = propagated(rgb_corr_from_cov, S, H[4])
+    ok_rgb = True
+    for k, p in enumerate(RGB_PAIRS):
+        tol = rt[k] + H[6]
+        dev = abs(rgb[p] - rb[k])
+        stats["rgb_dev"] = max(stats.get("rgb_dev", 0.0), dev)
+        stats["rgb_tol"] = max(stats.get("rgb_tol", 0.0), tol)
+        if dev > tol + EPS:
+            ok_rgb = False
+            rep.fail("rgb_correlation", f"{i}: {p} stored {rgb[p]} vs Σ-derived {rb[k]:.7f} (tolerance {tol:.2e})")
+    if ok_rgb:
+        rep.ok("rgb_correlation")
     base, bnd = propagated(ycbcr_from_cov, S, H[4])
     ok_corr = True
     for k, p in enumerate(PAIRS):
@@ -660,9 +680,12 @@ def main():
     if len(docs) == 2:
         check_docs(out, docs["README.md"], docs["CORRECTIONS.md"], rep)
 
+    if "rgb_dev" in stats:
+        rep.notes.append(f"RGB correlations from Σ: largest observed deviation {stats['rgb_dev']:.2e}; "
+                         f"largest per-value acceptance tolerance (first-order) {stats['rgb_tol']:.2e}")
     if "recon_dev" in stats:
         rep.notes.append(f"AΣAᵀ reconstruction: largest observed deviation {stats['recon_dev']:.2e}; "
-                         f"largest per-value acceptance tolerance {stats['recon_tol']:.2e}")
+                         f"largest per-value acceptance tolerance (first-order) {stats['recon_tol']:.2e}")
     status = "PASS" if not rep.failures else "FAIL"
     lines = [
         "Paper II archived-record verification",

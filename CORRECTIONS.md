@@ -75,7 +75,7 @@ This is not the BT.601 studio-range encoding (Y 16–235, Cb/Cr 16–240). Corre
 
 ## 7. The 4:2:0 simulation
 
-Each PSNR value measures chroma subsampling alone. The simulation:
+Each PSNR value is the PSNR of the following 4:2:0 reconstruction pipeline, and so includes the effects of the inverse transform and the numerical conversion as well as chroma subsampling:
 
 1. converts RGB to YCbCr with the matrix in §6
 2. averages each 2×2 block of Cb and Cr
@@ -84,7 +84,7 @@ Each PSNR value measures chroma subsampling alone. The simulation:
 5. clips to [0, 255] and converts to uint8
 6. computes PSNR against the original RGB, both overall and per channel
 
-No DCT, quantization or entropy coding is applied, so this is not a JPEG encoding experiment. The overall PSNR equals the PSNR of the mean of the three channel MSEs, which `scripts/verify_records.py` confirms for all 24 images.
+No DCT, DCT-coefficient quantization or entropy coding is applied, so this is not a JPEG encoding experiment. The uint8 conversion in step 5 is itself a quantization. The overall PSNR equals the PSNR of the mean of the three channel MSEs, which `scripts/verify_records.py` confirms for all 24 images.
 
 ## 8. Historical script
 
@@ -108,11 +108,12 @@ The README gives reproduction instructions that use a new, separate output folde
 
 `scripts/verify_records.py` verifies the archived records without reading the Kodak images. Its principal check reconstructs the YCbCr covariance as A Σ Aᵀ from each archived RGB covariance Σ and the matrix A in §6. The three residual correlations and the YCbCr standard deviations implied by that covariance must match the archived values.
 
-- **Acceptance tolerance.** Covariance entries are stored to four decimal places, so each is exact to ±5×10⁻⁵. The verifier propagates that half-unit through the correlation formula to first order, allows 5% for higher-order terms, and adds the stored correlations' own half-unit (5×10⁻⁷). The resulting per-value tolerances reach 2.3×10⁻⁶.
+- **Acceptance tolerance.** Covariance entries are stored to four decimal places, so each is exact to ±5×10⁻⁵. The verifier propagates that half-unit through the correlation formula to first order, allows 5% for higher-order terms, and adds the stored correlations' own half-unit (5×10⁻⁷). The resulting approximate first-order tolerances reach 2.3×10⁻⁶.
 - **Observed result.** On December 9, 2026, all 72 archived residual correlations matched their reconstruction. The largest observed deviation was 9.0×10⁻⁷.
+- **RGB correlations.** The three archived RGB correlations are likewise reconstructed from Σ as Σ_ij / √(Σ_ii Σ_jj). All 72 match, with a largest observed deviation of 4.8×10⁻⁷ against first-order tolerances up to 7.3×10⁻⁷. Together the two checks link the archived RGB covariance, RGB correlations, transformed covariance and residual correlations.
 - **What this establishes.** The identity Cov(AX) = A Σ Aᵀ is standard linear algebra. The result shows that every archived residual correlation is consistent with its archived covariance.
 
-The verifier also requires the complete population and a manifest of exactly the 51 historical files. It checks SHA-256 integrity and the internal consistency of every derived field, using tolerances propagated from the published precision in the same way. It recomputes every value in `suite_summary.json`, and reads the README Key Findings table and the tables in §3–§4 of this document and compares them with the records. It writes only to a new or empty folder and exits with status 1 on any failure.
+The verifier also requires the complete population and a manifest of exactly the 51 historical files. It checks SHA-256 integrity and, using tolerances propagated from the published precision in the same way, the following per-image fields: the RGB correlations against the RGB covariance (r_ij = Σ_ij / √(Σ_ii Σ_jj)), RGB and YCbCr Avg |r|, the `decorrelation_gap` block, RGB standard deviations, YCbCr means and standard deviations, eigenpairs, variance explained, condition number, eigenvalue ratios, blue independence, dominant channel, tier, and overall PSNR. Channel means, minima and maxima are not checked. In `suite_summary.json` it recomputes the suite means, minima and maxima of RGB Avg |r|, residual Avg |r| and overall PSNR, the image count, and each tier's membership, count, mean residual, residual range and mean PSNR. It also reads the README Key Findings table and the tables in §3–§4 of this document and compares them with the records. It writes only to a new or empty folder and exits with status 1 on any failure.
 
 On December 9, 2026, it passed on the canonical files. `scripts/test_verify_records.py` confirmed that it fails as intended on temporary copies with missing, unexpected or modified files, manifest faults, malformed or altered records, an altered suite summary, and altered documentation tables. The canonical files were not modified.
 

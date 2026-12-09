@@ -74,7 +74,7 @@ PSNR = 10 × log₁₀(255² / MSE)
 
 where MSE is the mean squared error between original and reconstructed pixel values. Overall PSNR uses the MSE over all three channels, which equals the mean of the three channel MSEs.
 
-This isolates chroma subsampling. No DCT, quantization or entropy coding is applied, so it is not a JPEG encoding experiment.
+The PSNR is that of this whole 4:2:0 reconstruction pipeline, including the inverse transform and the uint8 conversion. No DCT, DCT-coefficient quantization or entropy coding is applied, so it is not a JPEG encoding experiment.
 
 ## Output Format
 

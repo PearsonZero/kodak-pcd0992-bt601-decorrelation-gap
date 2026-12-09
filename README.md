@@ -13,7 +13,7 @@ Baetzel, J. (2026b)
 
 This repository preserves the historical May 2026 records. The manuscript, the 24 per-image PDFs and JSONs, and `suite_summary.json` are unchanged. The reproduction script has been renamed with its contents byte-identical. This README and `docs/methodology.md` have been corrected, and a read-only verification script has been added. See [CORRECTIONS.md](CORRECTIONS.md).
 
-Cb–Cr carries the largest residual in 21 of 24 images (previously stated as 23). The manuscript's per-channel PSNR means, MSE ratio, channel-ordering statement and blue-independence statement are corrected. The 4:2:0 results come from a chroma-subsampling simulation, not a JPEG encode. The residual correlations are measured; a downstream coding loss was not measured.
+Cb–Cr carries the largest residual in 21 of 24 images (previously stated as 23). The manuscript's per-channel PSNR means, MSE ratio, channel-ordering statement and blue-independence statement are corrected. The 4:2:0 results are the PSNR of a chroma-subsampling reconstruction pipeline, not a JPEG encode. The residual correlations are measured; a downstream coding loss was not measured.
 
 -----
 
@@ -75,9 +75,10 @@ python3 scripts/verify_records.py
 
 `verify_records.py` needs only the Python 3 standard library and is read-only. It requires the complete population and a manifest of exactly the 51 historical files, and checks:
 
+- **RGB correlations.** The three archived RGB correlations are reconstructed from the archived RGB covariance as Σ_ij / √(Σ_ii Σ_jj).
 - **Covariance reconstruction.** For each image, the YCbCr covariance A Σ Aᵀ is formed from the archived RGB covariance and the BT.601 matrix. The three residual correlations and YCbCr standard deviations it implies must match the archived values. All 72 correlations match, with a largest observed deviation of 9.0×10⁻⁷. The acceptance tolerance is the stored precision propagated through the calculation (CORRECTIONS.md §9).
 - **Internal consistency.** Avg |r|, YCbCr means, RGB standard deviations, eigenpairs, variance explained, condition number, eigenvalue ratios, blue independence, dominant channel, tier, and overall PSNR against the mean of the three channel MSEs.
-- **Suite summary.** Every value in `suite_summary.json` is recomputed from the per-image records.
+- **Suite summary.** The numerical summary statistics in `suite_summary.json` (the suite means, minima and maxima of RGB Avg |r|, residual Avg |r| and overall PSNR, the image count, and each tier's membership, count, mean residual, residual range and mean PSNR) are recomputed from the per-image records.
 - **Documentation.** The Key Findings table above and the CORRECTIONS.md tables are read and compared with the records.
 
 This verifies the archived records. It does not read the Kodak images and is not a pixel-level reproduction. Each run writes its report to a new folder under `verification_output/`, or to a new or empty folder given with `--output`. Any failure exits with status 1. `python3 scripts/test_verify_records.py` runs the failure cases on temporary copies.
@@ -103,7 +104,7 @@ Cb = −0.168736 R − 0.331264 G + 0.5      B + 128
 Cr =  0.5      R − 0.418688 G − 0.081312 B + 128
 ```
 
-The 4:2:0 simulation averages each 2×2 block of Cb and Cr, upsamples by nearest-neighbor repetition, applies the inverse transform, clips to [0, 255], converts to uint8 and computes PSNR against the original. It applies no DCT, quantization or entropy coding.
+The 4:2:0 simulation averages each 2×2 block of Cb and Cr, upsamples by nearest-neighbor repetition, applies the inverse transform, clips to [0, 255], converts to uint8 and computes PSNR against the original. The PSNR therefore reflects this whole reconstruction pipeline, including the inverse transform and uint8 conversion. No DCT, DCT-coefficient quantization or entropy coding is applied.
 
 ## Related Work
 

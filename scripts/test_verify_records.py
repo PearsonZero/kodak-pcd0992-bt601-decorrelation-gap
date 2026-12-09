@@ -101,6 +101,7 @@ CASES = [
     ("non-numeric value", rec("kodim08", set_path(["pca_decomposition", "condition_number"], "261.0")), "[schema]"),
     ("missing field", rec("kodim16", lambda d: d["ycbcr_residual_correlations"].pop("Cb_Cr")), "[schema]"),
     ("RGB Avg |r| altered", rec("kodim03", set_path(["rgb_pairwise_correlations", "avg_abs_r"], 0.520317)), "[rgb_avg_abs_r]"),
+    ("RGB correlation altered by 2e-6", rec("kodim20", set_path(["rgb_pairwise_correlations", "R_G"], 0.995511)), "[rgb_correlation]"),
     ("decorrelation_gap differs", rec("kodim10", set_path(["decorrelation_gap", "Cb_Cr"], -0.62)), "[gap_block]"),
     ("Cb–Cr residual altered by 2e-6", rec("kodim21", lambda d: (d["ycbcr_residual_correlations"].__setitem__("Cb_Cr", -0.919213), d["decorrelation_gap"].__setitem__("Cb_Cr", -0.919213))), "[reconstruction]"),
     ("covariance entry altered", rec("kodim14", cov_entry(1, 2, 0.5)), "[reconstruction]"),
